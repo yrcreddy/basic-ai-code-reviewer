@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Code Reviewer</title>
+
+  <!-- Highlight.js for syntax highlighting -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/typescript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/java.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/cpp.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/rust.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/go.min.js"></script>
+
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">⚡</span>
+        <span class="logo-text">AI Code Reviewer</span>
+      </div>
+      <p class="tagline">Senior engineer-quality reviews, instantly.</p>
+    </div>
+  </header>
+
+  <main class="app-layout">
+
+    <!-- ── LEFT PANEL: Code Input ────────────────────────────── -->
+    <section class="panel panel-left">
+      <div class="panel-header">
+        <h2>Your Code</h2>
+        <select id="language-select" class="language-select">
+          <option value="python">Python</option>
+          <option value="javascript">JavaScript</option>
+          <option value="typescript">TypeScript</option>
+          <option value="java">Java</option>
+          <option value="cpp">C++</option>
+          <option value="rust">Rust</option>
+          <option value="go">Go</option>
+          <option value="sql">SQL</option>
+        </select>
+      </div>
+
+      <div class="code-input-wrapper">
+        <textarea
+          id="code-input"
+          class="code-input"
+          placeholder="Paste your code here..."
+          spellcheck="false"
+        ></textarea>
+      </div>
+
+      <div class="input-actions">
+        <!-- Review Style Toggle -->
+        <div class="style-toggle" title="Switch review persona">
+          <button
+            id="btn-friendly"
+            class="toggle-btn active"
+            onclick="setStyle('friendly')"
+          >
+            🤝 Friendly Mentor
+          </button>
+          <button
+            id="btn-strict"
+            class="toggle-btn"
+            onclick="setStyle('strict')"
+          >
+            🔥 Strict Senior Dev
+          </button>
+        </div>
+
+        <div class="right-actions">
+          <!-- Model Selector -->
+          <div class="model-selector">
+            <div class="model-group">
+              <span class="model-group-label">OpenAI</span>
+              <button class="model-btn active" data-model="gpt-4o" onclick="setModel('gpt-4o', this)">GPT-4o</button>
+              <button class="model-btn" data-model="gpt-4o-mini" onclick="setModel('gpt-4o-mini', this)">GPT-4o Mini</button>
+            </div>
+            <div class="model-divider"></div>
+            <div class="model-group">
+              <span class="model-group-label">Gemini</span>
+              <button class="model-btn" data-model="gemini-2.0-flash-lite" onclick="setModel('gemini-2.0-flash-lite', this)">Flash Lite</button>
+              <button class="model-btn" data-model="gemini-2.5-flash" onclick="setModel('gemini-2.5-flash', this)">2.5 Flash</button>
+              <button class="model-btn" data-model="gemini-2.5-pro" onclick="setModel('gemini-2.5-pro', this)">2.5 Pro</button>
+            </div>
+          </div>
+
+          <button id="review-btn" class="btn-primary" onclick="submitReview()">
+            <span id="btn-text">Review Code</span>
+            <span id="btn-spinner" class="spinner hidden"></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── RIGHT PANEL: Review Results ──────────────────────── -->
+    <section class="panel panel-right">
+      <div id="empty-state" class="empty-state">
+        <div class="empty-icon">🧐</div>
+        <p>Paste your code and click <strong>Review Code</strong> to get a detailed review.</p>
+      </div>
+
+      <div id="review-results" class="hidden">
+
+        <!-- Score Badge -->
+        <div class="score-section">
+          <div id="score-badge" class="score-badge">
+            <span id="score-value">0</span>
+            <span class="score-label">/10</span>
+          </div>
+          <div class="score-meta">
+            <p id="score-text" class="score-text"></p>
+            <p id="review-style-label" class="review-style-label"></p>
+            <p id="review-model-label" class="review-model-label"></p>
+          </div>
+        </div>
+
+        <!-- Issues -->
+        <div class="section-block">
+          <h3 class="section-title">
+            <span>🐛 Issues</span>
+            <span id="issues-count" class="count-badge">0</span>
+          </h3>
+          <div id="issues-list" class="issues-list"></div>
+        </div>
+
+        <!-- Suggestions -->
+        <div class="section-block">
+          <h3 class="section-title">
+            <span>💡 Suggestions</span>
+            <span id="suggestions-count" class="count-badge">0</span>
+          </h3>
+          <ul id="suggestions-list" class="suggestions-list"></ul>
+        </div>
+
+        <!-- Refactored Code -->
+        <div class="section-block">
+          <h3 class="section-title">
+            <span>✨ Refactored Code</span>
+            <button class="btn-copy" onclick="copyRefactored()" title="Copy to clipboard">📋 Copy</button>
+          </h3>
+          <div class="code-block-wrapper">
+            <pre><code id="refactored-code" class="hljs"></code></pre>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Fix Modal -->
+      <div id="fix-modal" class="modal hidden">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h3>🔧 Issue Fix</h3>
+            <button class="modal-close" onclick="closeFixModal()">✕</button>
+          </div>
+          <div id="fix-explanation" class="fix-explanation"></div>
+          <div class="section-title" style="margin-top:16px">
+            <span>Fixed Code</span>
+            <button class="btn-copy" onclick="copyFixed()" title="Copy fixed code">📋 Copy</button>
+          </div>
+          <div class="code-block-wrapper">
+            <pre><code id="fixed-code" class="hljs"></code></pre>
+          </div>
+          <div class="modal-footer">
+            <button class="btn-secondary" onclick="closeFixModal()">Close</button>
+            <button class="btn-primary" onclick="applyFix()">Apply to Editor</button>
+          </div>
+        </div>
+      </div>
+      <div id="modal-overlay" class="modal-overlay hidden" onclick="closeFixModal()"></div>
+
+    </section>
+  </main>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
